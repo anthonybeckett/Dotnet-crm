@@ -1,9 +1,11 @@
 using Crm.Api.Endpoints.Customers;
+using Crm.Api.Endpoints.Identity;
 using Crm.Api.Exceptions;
 using Crm.Modules.Customers.Application;
 using Crm.Modules.Customers.Application.Abstractions.Persistence;
 using Crm.Modules.Customers.Infrastructure;
 using Crm.Modules.Customers.Infrastructure.Persistence;
+using Crm.Modules.Identity.Infrastructure;
 using Wolverine;
 using Wolverine.EntityFrameworkCore;
 using Wolverine.FluentValidation;
@@ -16,6 +18,8 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 // Add services to the container.
 builder.Services.AddCustomersInfrastructure(builder.Configuration);
+builder.Services.AddIdentityInfrastructure(builder.Configuration);
+builder.Services.AddAuthorization();
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
@@ -41,8 +45,12 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 
+app.UseAuthentication();
+app.UseAuthorization();
+
 // Register endpoints
 app.MapCustomerEndpoints();
+app.MapIdentityEndpoints();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

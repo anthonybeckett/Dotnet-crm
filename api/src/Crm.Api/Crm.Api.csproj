@@ -21,6 +21,7 @@
   <ItemGroup>
       	<ProjectReference Include="../Modules/Customers/Application/Crm.Modules.Customers.Application.csproj" />
   	<ProjectReference Include="../Modules/Customers/Infrastructure/Crm.Modules.Customers.Infrastructure.csproj" />
+  	<ProjectReference Include="..\Modules\Identity\Infrastructure\Crm.Modules.Identity.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

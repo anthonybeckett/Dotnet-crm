@@ -1,4 +1,5 @@
 using Crm.Modules.Customers.Infrastructure.Persistence;
+using Crm.Modules.Identity.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -26,10 +27,10 @@ public class CrmApiFactory : WebApplicationFactory<Program>
         using var scope = host.Services.CreateScope();
 
         var dbContext = scope.ServiceProvider.GetRequiredService<CustomersDbContext>();
-
-        Console.WriteLine($"Test database: {dbContext.Database.GetDbConnection().Database}");
+        var identityDbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
 
         dbContext.Database.Migrate();
+        identityDbContext.Database.Migrate();
 
         return host;
     }

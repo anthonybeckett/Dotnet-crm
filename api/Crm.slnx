@@ -9,6 +9,16 @@
     <Project Path="src/Modules/Customers/Domain/Crm.Modules.Customers.Domain.csproj" />
     <Project Path="src/Modules/Customers/Infrastructure/Crm.Modules.Customers.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Identity/" />
+  <Folder Name="/src/Modules/Identity/Application/">
+    <Project Path="src/Modules/Identity/Application/Crm.Modules.Identity.Application.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Identity/Domain/">
+    <Project Path="src/Modules/Identity/Domain/Crm.Modules.Identity.Domain.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Identity/Infrastructure/">
+    <Project Path="src/Modules/Identity/Infrastructure/Crm.Modules.Identity.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Crm.Api.Tests/Crm.Api.Tests.csproj" />
     <Project Path="tests/Crm.Modules.Customers.Application.Tests/Crm.Modules.Customers.Application.Tests.csproj" />
