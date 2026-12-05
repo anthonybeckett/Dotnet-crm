@@ -1,6 +1,7 @@
 using Crm.Api.Endpoints.Customers;
 using Crm.Api.Endpoints.Identity;
 using Crm.Api.Exceptions;
+using Crm.Api.Middleware;
 using Crm.Modules.Customers.Application;
 using Crm.Modules.Customers.Application.Abstractions.Persistence;
 using Crm.Modules.Customers.Infrastructure;
@@ -51,6 +52,9 @@ app.UseAuthorization();
 // Register endpoints
 app.MapCustomerEndpoints();
 app.MapIdentityEndpoints();
+app.UseAntiforgery();
+
+app.UseMiddleware<AntiforgeryValidationMiddleware>();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

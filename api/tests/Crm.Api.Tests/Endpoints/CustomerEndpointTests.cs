@@ -4,17 +4,31 @@ using Crm.Api.Tests.Infrastructure;
 using Crm.Api.Contracts.Customers;
 using Crm.Modules.Customers.Domain.Enums;
 using Crm.Shared.Pagination;
+using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Crm.Api.Tests.Endpoints;
 
-public class CustomerEndpointTests(CrmApiFactory factory) : IClassFixture<CrmApiFactory>
+[Collection(ApiTestCollection.Name)]
+public class CustomerEndpointTests(CrmApiFactory factory) : IAsyncLifetime
 {
-    private readonly HttpClient _client = factory.CreateClient();
+    private readonly HttpClient _client = factory.CreateClient(new WebApplicationFactoryClientOptions
+    {
+        BaseAddress = new Uri("https://localhost"),
+        AllowAutoRedirect = false,
+        HandleCookies = true
+    });
+    
+    public Task InitializeAsync()
+    {
+        return factory.ResetDatabaseAsync();
+    }
 
     [Fact]
     public async Task CreateCustomer_WithValidRequest_ReturnsCreated()
     {
         // Arrange
+        await _client.RefreshAntiforgeryTokenAsync();
+        
         var request = new
         {
             CustomerType = 1,
@@ -51,8 +65,35 @@ public class CustomerEndpointTests(CrmApiFactory factory) : IClassFixture<CrmApi
     [Fact]
     public async Task GetCustomers_ReturnsPagedResult()
     {
+        // Arrange
+        await _client.RefreshAntiforgeryTokenAsync();
+
+        var firstCustomer = new
+        {
+            CustomerType = 1,
+            Name = "John Smith",
+            Email = "john@example.com",
+            PhoneNumber = "07700900123"
+        };
+
+        var secondCustomer = new
+        {
+            CustomerType = 2,
+            Name = "Acme Limited",
+            Email = "contact@acme.example.com",
+            PhoneNumber = "01234567890"
+        };
+
+        var firstResponse = await _client.PostAsJsonAsync( "/api/customers/", firstCustomer);
+
+        firstResponse.EnsureSuccessStatusCode();
+
+        var secondResponse = await _client.PostAsJsonAsync( "/api/customers/", secondCustomer);
+
+        secondResponse.EnsureSuccessStatusCode();
+
         // Act
-        var response = await _client.GetAsync("/api/customers/?page=1&pageSize=20");
+        var response = await _client.GetAsync( "/api/customers/?page=1&pageSize=20");
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -62,14 +103,19 @@ public class CustomerEndpointTests(CrmApiFactory factory) : IClassFixture<CrmApi
         Assert.NotNull(result);
         Assert.Equal(1, result.Page);
         Assert.Equal(20, result.PageSize);
-        Assert.True(result.TotalCount > 0);
-        Assert.NotEmpty(result.Items);
+        Assert.Equal(2, result.TotalCount);
+        Assert.Equal(2, result.Items.Count);
+
+        Assert.Equal("Acme Limited", result.Items[0].Name);
+        Assert.Equal("John Smith", result.Items[1].Name);
     }
 
     [Fact]
     public async Task CreateCustomer_WithInvalidRequest_ReturnsBadRequest()
     {
         // Arrange
+        await _client.RefreshAntiforgeryTokenAsync();
+        
         var request = new
         {
             CustomerType = 1,
@@ -102,6 +148,8 @@ public class CustomerEndpointTests(CrmApiFactory factory) : IClassFixture<CrmApi
     public async Task UpdateCustomer_WithValidDetails_ReturnsNoContent()
     {
         // Arrange
+        await _client.RefreshAntiforgeryTokenAsync();
+        
         var createRequest = new CreateCustomerRequest(
             CustomerType.Individual,
             "John Smith",
@@ -143,6 +191,8 @@ public class CustomerEndpointTests(CrmApiFactory factory) : IClassFixture<CrmApi
     public async Task UpdateCustomer_WithUnknownId_ReturnsNotFound()
     {
         // Arrange
+        await _client.RefreshAntiforgeryTokenAsync();
+        
         var customerId = Guid.NewGuid();
 
         var updateRequest = new UpdateCustomerRequest(
@@ -162,6 +212,8 @@ public class CustomerEndpointTests(CrmApiFactory factory) : IClassFixture<CrmApi
     public async Task ArchiveCustomer_WithExistingId_ReturnsNoContent()
     {
         // Arrange
+        await _client.RefreshAntiforgeryTokenAsync();
+        
         var createRequest = new CreateCustomerRequest(
             CustomerType.Individual,
             "Archive Test Customer",
@@ -194,6 +246,8 @@ public class CustomerEndpointTests(CrmApiFactory factory) : IClassFixture<CrmApi
     public async Task ArchiveCustomer_WithUnknownId_ReturnsNotFound()
     {
         // Arrange
+        await _client.RefreshAntiforgeryTokenAsync();
+        
         var customerId = Guid.NewGuid();
 
         // Act
@@ -208,6 +262,8 @@ public class CustomerEndpointTests(CrmApiFactory factory) : IClassFixture<CrmApi
     public async Task GetCustomers_AfterArchivingCustomer_ExcludesArchivedCustomer()
     {
         // Arrange
+        await _client.RefreshAntiforgeryTokenAsync();
+        
         var createRequest = new CreateCustomerRequest(
             CustomerType.Individual,
             "Customer To Archive",
@@ -238,6 +294,8 @@ public class CustomerEndpointTests(CrmApiFactory factory) : IClassFixture<CrmApi
     public async Task UpdateCustomer_WithArchivedCustomer_ReturnsConflict()
     {
         // Arrange
+        await _client.RefreshAntiforgeryTokenAsync();
+        
         var createRequest = new CreateCustomerRequest(
             CustomerType.Individual,
             "Archived Customer",
@@ -264,11 +322,13 @@ public class CustomerEndpointTests(CrmApiFactory factory) : IClassFixture<CrmApi
         // Assert
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
-    
+
     [Fact]
     public async Task ArchiveCustomer_WithAlreadyArchivedCustomer_ReturnsConflict()
     {
         // Arrange
+        await _client.RefreshAntiforgeryTokenAsync();
+        
         var createRequest = new CreateCustomerRequest(
             CustomerType.Individual,
             "Already Archived Customer",
@@ -292,11 +352,13 @@ public class CustomerEndpointTests(CrmApiFactory factory) : IClassFixture<CrmApi
         // Assert
         Assert.Equal(HttpStatusCode.Conflict, secondArchiveResponse.StatusCode);
     }
-    
+
     [Fact]
     public async Task GetCustomers_WithIncludeArchivedTrue_IncludesArchivedCustomer()
     {
         // Arrange
+        await _client.RefreshAntiforgeryTokenAsync();
+        
         var createRequest = new CreateCustomerRequest(
             CustomerType.Individual,
             "Archived Customer Included",
@@ -327,11 +389,13 @@ public class CustomerEndpointTests(CrmApiFactory factory) : IClassFixture<CrmApi
 
         Assert.True(archivedCustomer.IsArchived);
     }
-    
+
     [Fact]
     public async Task GetCustomers_WithIncludeArchivedFalse_ExcludesArchivedCustomer()
     {
         // Arrange
+        await _client.RefreshAntiforgeryTokenAsync();
+        
         var createRequest = new CreateCustomerRequest(
             CustomerType.Individual,
             "Archived Customer Excluded",
@@ -360,18 +424,20 @@ public class CustomerEndpointTests(CrmApiFactory factory) : IClassFixture<CrmApi
 
         Assert.DoesNotContain(customers.Items, customer => customer.Id == createdCustomer.Id);
     }
-    
+
     [Fact]
     public async Task RestoreCustomer_WithArchivedCustomer_ReturnsNoContent()
     {
         // Arrange
+        await _client.RefreshAntiforgeryTokenAsync();
+        
         var createRequest = new CreateCustomerRequest(
             CustomerType.Individual,
             "Customer To Restore",
             "restore@example.com",
             "0123456789");
 
-        var createResponse = await _client.PostAsJsonAsync("/api/customers/",createRequest);
+        var createResponse = await _client.PostAsJsonAsync("/api/customers/", createRequest);
 
         createResponse.EnsureSuccessStatusCode();
 
@@ -396,11 +462,13 @@ public class CustomerEndpointTests(CrmApiFactory factory) : IClassFixture<CrmApi
         Assert.NotNull(restoredCustomer);
         Assert.False(restoredCustomer.IsArchived);
     }
-    
+
     [Fact]
     public async Task RestoreCustomer_WithActiveCustomer_ReturnsConflict()
     {
         // Arrange
+        await _client.RefreshAntiforgeryTokenAsync();
+        
         var createRequest = new CreateCustomerRequest(
             CustomerType.Individual,
             "Active Customer",
@@ -419,11 +487,13 @@ public class CustomerEndpointTests(CrmApiFactory factory) : IClassFixture<CrmApi
         // Assert
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
-    
+
     [Fact]
     public async Task RestoreCustomer_WithUnknownId_ReturnsNotFound()
     {
         // Arrange
+        await _client.RefreshAntiforgeryTokenAsync();
+        
         var customerId = Guid.CreateVersion7();
 
         // Act
@@ -431,6 +501,13 @@ public class CustomerEndpointTests(CrmApiFactory factory) : IClassFixture<CrmApi
 
         // Assert
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+    
+    public Task DisposeAsync()
+    {
+        _client.Dispose();
+
+        return Task.CompletedTask;
     }
 
     private record CustomerCreatedResponse(Guid Id);
