@@ -7,6 +7,7 @@ using Crm.Modules.Customers.Application.Abstractions.Persistence;
 using Crm.Modules.Customers.Infrastructure;
 using Crm.Modules.Customers.Infrastructure.Persistence;
 using Crm.Modules.Identity.Infrastructure;
+using Crm.Modules.Identity.Infrastructure.Provisioning;
 using Wolverine;
 using Wolverine.EntityFrameworkCore;
 using Wolverine.FluentValidation;
@@ -20,7 +21,6 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 // Add services to the container.
 builder.Services.AddCustomersInfrastructure(builder.Configuration);
 builder.Services.AddIdentityInfrastructure(builder.Configuration);
-builder.Services.AddAuthorization();
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
@@ -43,6 +43,11 @@ builder.Host.UseWolverine(options =>
 });
 
 var app = builder.Build();
+
+if (!app.Environment.IsEnvironment("Testing"))
+{
+    await app.ProvisionIdentityAsync();
+}
 
 app.UseExceptionHandler();
 

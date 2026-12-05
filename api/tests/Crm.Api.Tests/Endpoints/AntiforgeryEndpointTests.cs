@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Crm.Api.Tests.Infrastructure;
+using Crm.Modules.Identity.Application.Authorization;
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Crm.Api.Tests.Endpoints;
@@ -21,17 +22,17 @@ public class AntiforgeryEndpointTests(CrmApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Register_WithoutAntiforgeryToken_ReturnsBadRequest()
+    public async Task Login_WithoutAntiforgeryToken_ReturnsBadRequest()
     {
         // Arrange
-        var request = new
-        {
-            Email = $"{Guid.NewGuid()}@example.com",
-            Password = "CrmTestPassword123!"
-        };
+        var user = await factory.CreateUserAsync();
 
         // Act
-        var response = await _client.PostAsJsonAsync("/api/identity/register", request);
+        var response = await _client.PostAsJsonAsync("/api/identity/login?useCookies=true", new
+        {
+            user.Email,
+            user.Password
+        });
 
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -45,9 +46,12 @@ public class AntiforgeryEndpointTests(CrmApiFactory factory) : IAsyncLifetime
     public async Task Register_WithInvalidAntiforgeryToken_ReturnsBadRequest()
     {
         // Arrange
-        await _client.RefreshAntiforgeryTokenAsync();
+        var administrator = await factory.CreateUserAsync(IdentityRoles.Administrator);
+
+        await _client.LoginAsync(administrator);
 
         _client.DefaultRequestHeaders.Remove("X-XSRF-TOKEN");
+
         _client.DefaultRequestHeaders.Add("X-XSRF-TOKEN", "invalid-token");
 
         var request = new
@@ -71,7 +75,9 @@ public class AntiforgeryEndpointTests(CrmApiFactory factory) : IAsyncLifetime
     public async Task Register_WithValidAntiforgeryToken_ReturnsOk()
     {
         // Arrange
-        await _client.RefreshAntiforgeryTokenAsync();
+        var administrator = await factory.CreateUserAsync(IdentityRoles.Administrator);
+
+        await _client.LoginAsync(administrator);
 
         var request = new
         {
@@ -90,21 +96,17 @@ public class AntiforgeryEndpointTests(CrmApiFactory factory) : IAsyncLifetime
     public async Task Logout_WithAnonymousAntiforgeryToken_ReturnsBadRequest()
     {
         // Arrange
+        var user = await factory.CreateUserAsync();
+
         await _client.RefreshAntiforgeryTokenAsync();
 
-        var request = new
+        var loginResponse = await _client.PostAsJsonAsync("/api/identity/login?useCookies=true", new
         {
-            Email = $"{Guid.NewGuid()}@example.com",
-            Password = "CrmTestPassword123!"
-        };
+            user.Email,
+            user.Password
+        });
 
-        var registerResponse = await _client.PostAsJsonAsync("/api/identity/register", request);
-
-        registerResponse.EnsureSuccessStatusCode();
-
-        var loginResponse = await _client.PostAsJsonAsync("/api/identity/login?useCookies=true", request);
-
-        loginResponse.EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
 
         var accountResponse = await _client.GetAsync("/api/identity/manage/info");
 
@@ -120,16 +122,18 @@ public class AntiforgeryEndpointTests(CrmApiFactory factory) : IAsyncLifetime
 
         Assert.Contains("Antiforgery validation failed.", content);
 
-        var accountResponseAfterLogout = await _client.GetAsync("/api/identity/manage/info");
+        var authenticatedResponse = await _client.GetAsync("/api/identity/manage/info");
 
-        Assert.Equal(HttpStatusCode.OK, accountResponseAfterLogout.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, authenticatedResponse.StatusCode);
     }
 
     [Fact]
     public async Task Register_WithMissingAntiforgeryHeader_ReturnsBadRequest()
     {
         // Arrange
-        await _client.RefreshAntiforgeryTokenAsync();
+        var administrator = await factory.CreateUserAsync(IdentityRoles.Administrator);
+
+        await _client.LoginAsync(administrator);
 
         _client.DefaultRequestHeaders.Remove("X-XSRF-TOKEN");
 
@@ -151,9 +155,11 @@ public class AntiforgeryEndpointTests(CrmApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Register_WithMissingAntiforgeryCookie_ReturnsBadRequest()
+    public async Task Login_WithMissingAntiforgeryCookie_ReturnsBadRequest()
     {
         // Arrange
+        var user = await factory.CreateUserAsync();
+
         await _client.RefreshAntiforgeryTokenAsync();
 
         var token = _client.DefaultRequestHeaders
@@ -169,14 +175,12 @@ public class AntiforgeryEndpointTests(CrmApiFactory factory) : IAsyncLifetime
 
         clientWithoutCookies.DefaultRequestHeaders.Add("X-XSRF-TOKEN", token);
 
-        var request = new
-        {
-            Email = $"{Guid.NewGuid()}@example.com",
-            Password = "CrmTestPassword123!"
-        };
-
         // Act
-        var response = await clientWithoutCookies.PostAsJsonAsync("/api/identity/register", request);
+        var response = await clientWithoutCookies.PostAsJsonAsync("/api/identity/login?useCookies=true", new
+        {
+            user.Email,
+            user.Password
+        });
 
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -185,45 +189,29 @@ public class AntiforgeryEndpointTests(CrmApiFactory factory) : IAsyncLifetime
 
         Assert.Contains("Antiforgery validation failed.", content);
     }
-    
+
     [Fact]
-    public async Task Register_WithAuthenticatedAntiforgeryTokenAfterLogout_ReturnsBadRequest()
+    public async Task Login_WithAuthenticatedAntiforgeryTokenAfterLogout_ReturnsBadRequest()
     {
         // Arrange
-        await _client.RefreshAntiforgeryTokenAsync();
+        var user = await factory.CreateUserAsync();
 
-        var request = new
-        {
-            Email = $"{Guid.NewGuid()}@example.com",
-            Password = "CrmTestPassword123!"
-        };
+        await _client.LoginAsync(user);
 
-        var registerResponse = await _client.PostAsJsonAsync( "/api/identity/register", request);
-
-        registerResponse.EnsureSuccessStatusCode();
-
-        var loginResponse = await _client.PostAsJsonAsync( "/api/identity/login?useCookies=true", request);
-
-        loginResponse.EnsureSuccessStatusCode();
-
-        await _client.RefreshAntiforgeryTokenAsync();
-
-        var logoutResponse = await _client.PostAsync( "/api/identity/logout", null);
+        var logoutResponse = await _client.PostAsync("/api/identity/logout", null);
 
         Assert.Equal(HttpStatusCode.NoContent, logoutResponse.StatusCode);
 
-        var accountResponse = await _client.GetAsync( "/api/identity/manage/info");
+        var accountResponse = await _client.GetAsync("/api/identity/manage/info");
 
         Assert.Equal(HttpStatusCode.Unauthorized, accountResponse.StatusCode);
 
-        var newRequest = new
-        {
-            Email = $"{Guid.NewGuid()}@example.com",
-            Password = "CrmTestPassword123!"
-        };
-
         // Act
-        var response = await _client.PostAsJsonAsync( "/api/identity/register", newRequest);
+        var response = await _client.PostAsJsonAsync("/api/identity/login?useCookies=true", new
+        {
+            user.Email,
+            user.Password
+        });
 
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);

@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Crm.Modules.Identity.Application.Authorization;
+using Crm.Modules.Identity.Infrastructure.Provisioning;
 
 namespace Crm.Modules.Identity.Infrastructure;
 
@@ -23,7 +25,7 @@ public static class DependencyInjection
         services.AddIdentityApiEndpoints<ApplicationUser>()
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<IdentityDbContext>();
-        
+
         services.ConfigureApplicationCookie(options =>
         {
             options.Cookie.Name = "Crm.Auth";
@@ -34,7 +36,7 @@ public static class DependencyInjection
             options.ExpireTimeSpan = TimeSpan.FromHours(8);
             options.SlidingExpiration = true;
         });
-        
+
         services.AddAntiforgery(options =>
         {
             options.HeaderName = "X-XSRF-TOKEN";
@@ -44,6 +46,20 @@ public static class DependencyInjection
             options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
             options.Cookie.SameSite = SameSiteMode.Strict;
         });
+
+        services.AddAuthorization(options =>
+        {
+            options.AddPolicy(IdentityPolicies.ManageUsers, policy => policy
+                .RequireAuthenticatedUser()
+                .RequireRole(IdentityRoles.Administrator));
+
+            options.AddPolicy(IdentityPolicies.AccessCrm, policy => policy
+                .RequireAuthenticatedUser()
+                .RequireRole(IdentityRoles.Administrator, IdentityRoles.User));
+        });
+        
+        services.Configure<AdministratorOptions>(configuration.GetSection(AdministratorOptions.SectionName));
+        services.AddScoped<IdentityProvisioner>();
 
         return services;
     }

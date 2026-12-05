@@ -1,6 +1,10 @@
 using Crm.Modules.Customers.Infrastructure.Persistence;
+using Crm.Modules.Identity.Application.Authorization;
+using Crm.Modules.Identity.Infrastructure.Entities;
 using Crm.Modules.Identity.Infrastructure.Persistence;
+using Crm.Modules.Identity.Infrastructure.Provisioning;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -31,6 +35,10 @@ public class CrmApiFactory : WebApplicationFactory<Program>
         EnsureTestDatabase(testConnectionString);
 
         builder.UseSetting("ConnectionStrings:CrmDb", testConnectionString);
+        builder.UseEnvironment("Testing");
+        
+        builder.UseSetting("Identity:Administrator:Email", string.Empty);
+        builder.UseSetting("Identity:Administrator:Password", string.Empty);
     }
 
     protected override IHost CreateHost(IHostBuilder builder)
@@ -96,6 +104,38 @@ public class CrmApiFactory : WebApplicationFactory<Program>
         });
 
         await _respawner.ResetAsync(connection);
+        
+        await using var scope = Services.CreateAsyncScope();
+
+        var provisioner = scope.ServiceProvider.GetRequiredService<IdentityProvisioner>();
+
+        await provisioner.ProvisionRolesAsync();
+    }
+    
+    public async Task<TestUser> CreateUserAsync(string role = IdentityRoles.User)
+    {
+        await using var scope = Services.CreateAsyncScope();
+
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+
+        var email = $"{Guid.NewGuid()}@example.com";
+        const string password = "CrmTestPassword123!";
+
+        var user = new ApplicationUser
+        {
+            UserName = email,
+            Email = email
+        };
+
+        var createResult = await userManager.CreateAsync(user, password);
+
+        EnsureIdentitySucceeded(createResult);
+
+        var roleResult = await userManager.AddToRoleAsync(user, role);
+
+        EnsureIdentitySucceeded(roleResult);
+
+        return new TestUser(user.Id, email, password);
     }
 
     private static void EnsureTestDatabase(string connectionString)
@@ -106,5 +146,17 @@ public class CrmApiFactory : WebApplicationFactory<Program>
         {
             throw new InvalidOperationException("Integration tests must only run against the crm_test database.");
         }
+    }
+    
+    private static void EnsureIdentitySucceeded(IdentityResult result)
+    {
+        if (result.Succeeded)
+        {
+            return;
+        }
+
+        var errors = string.Join("; ", result.Errors.Select(error => error.Description));
+
+        throw new InvalidOperationException($"Failed to provision test identity: {errors}");
     }
 }

@@ -10,7 +10,7 @@ public static class IdentityEndpoints
     {
         var identity = app.MapGroup("/api/identity").WithTags("Identity");
 
-        identity.MapIdentityApi<ApplicationUser>();
+        identity.MapIdentityApi<ApplicationUser>().RestrictRegistration();
 
         identity.MapGet("/antiforgery", (IAntiforgery antiforgery, HttpContext httpContext) =>
         {
