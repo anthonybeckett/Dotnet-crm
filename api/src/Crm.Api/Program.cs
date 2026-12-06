@@ -1,11 +1,13 @@
 using Crm.Api.Endpoints.Customers;
 using Crm.Api.Endpoints.Identity;
+using Crm.Api.Endpoints.Users;
 using Crm.Api.Exceptions;
 using Crm.Api.Middleware;
 using Crm.Modules.Customers.Application;
 using Crm.Modules.Customers.Application.Abstractions.Persistence;
 using Crm.Modules.Customers.Infrastructure;
 using Crm.Modules.Customers.Infrastructure.Persistence;
+using Crm.Modules.Identity.Application;
 using Crm.Modules.Identity.Infrastructure;
 using Crm.Modules.Identity.Infrastructure.Provisioning;
 using Wolverine;
@@ -21,6 +23,7 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 // Add services to the container.
 builder.Services.AddCustomersInfrastructure(builder.Configuration);
 builder.Services.AddIdentityInfrastructure(builder.Configuration);
+builder.Services.AddIdentityApplication();
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
@@ -31,6 +34,7 @@ var connectionString = builder.Configuration.GetConnectionString("CrmDb")
 builder.Host.UseWolverine(options =>
 {
     options.Discovery.IncludeAssembly(typeof(CustomersModule).Assembly);
+    options.Discovery.IncludeAssembly(typeof(IdentityModule).Assembly);
     
     options.PersistMessagesWithPostgresql(connectionString, "wolverine");
     
@@ -57,6 +61,8 @@ app.UseAuthorization();
 // Register endpoints
 app.MapCustomerEndpoints();
 app.MapIdentityEndpoints();
+app.MapUserEndpoints();
+
 app.UseAntiforgery();
 
 app.UseMiddleware<AntiforgeryValidationMiddleware>();

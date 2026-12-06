@@ -20,51 +20,7 @@ public class IdentityEndpointTests(CrmApiFactory factory) : IAsyncLifetime
     {
         return factory.ResetDatabaseAsync();
     }
-
-    [Fact]
-    public async Task Register_WithAdministratorAndValidCredentials_ReturnsOk()
-    {
-        // Arrange
-        var administrator = await factory.CreateUserAsync(IdentityRoles.Administrator);
-
-        await _client.LoginAsync(administrator);
-
-        var request = new
-        {
-            Email = $"{Guid.NewGuid()}@example.com",
-            Password = "CrmTestPassword123!"
-        };
-
-        // Act
-        var response = await _client.PostAsJsonAsync("/api/identity/register", request);
-
-        // Assert
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task Register_WithExistingEmail_ReturnsBadRequest()
-    {
-        // Arrange
-        var administrator = await factory.CreateUserAsync(IdentityRoles.Administrator);
-
-        var existingUser = await factory.CreateUserAsync();
-
-        await _client.LoginAsync(administrator);
-
-        var request = new
-        {
-            existingUser.Email,
-            existingUser.Password
-        };
-
-        // Act
-        var response = await _client.PostAsJsonAsync("/api/identity/register", request);
-
-        // Assert
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-    }
-
+    
     [Fact]
     public async Task Login_WithValidCredentials_ReturnsOkAndAuthenticatesUser()
     {
@@ -139,19 +95,19 @@ public class IdentityEndpointTests(CrmApiFactory factory) : IAsyncLifetime
 
         await _client.LoginAsync(user);
 
-        var accountResponse = await _client.GetAsync( "/api/identity/manage/info");
+        var accountResponse = await _client.GetAsync("/api/identity/manage/info");
 
         Assert.Equal(HttpStatusCode.OK, accountResponse.StatusCode);
 
         // Act
-        var response = await _client.PostAsync( "/api/identity/logout", null);
+        var response = await _client.PostAsync("/api/identity/logout", null);
 
         // Assert
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
 
         await _client.RefreshAntiforgeryTokenAsync();
 
-        var signedOutResponse = await _client.GetAsync( "/api/identity/manage/info");
+        var signedOutResponse = await _client.GetAsync("/api/identity/manage/info");
 
         Assert.Equal(HttpStatusCode.Unauthorized, signedOutResponse.StatusCode);
     }
@@ -165,45 +121,49 @@ public class IdentityEndpointTests(CrmApiFactory factory) : IAsyncLifetime
         // Assert
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
-    
+
+
     [Fact]
-    public async Task Register_WithoutAuthentication_ReturnsUnauthorized()
+    public async Task Register_WithoutAuthentication_ReturnsNotFound()
     {
         // Arrange
         await _client.RefreshAntiforgeryTokenAsync();
 
         var request = new
         {
-            Email = $"{Guid.NewGuid()}@example.com",
+            Email = "employee@example.com",
             Password = "CrmTestPassword123!"
         };
 
         // Act
-        var response = await _client.PostAsJsonAsync( "/api/identity/register", request);
+        using var response = await _client.PostAsJsonAsync("/api/identity/register", request);
 
         // Assert
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
-    
-    [Fact]
-    public async Task Register_WithNonAdministrator_ReturnsForbidden()
+
+    [Theory]
+    [InlineData(IdentityRoles.User)]
+    [InlineData(IdentityRoles.Administrator)]
+    public async Task Register_WithAuthenticatedUser_ReturnsNotFound(
+        string role)
     {
         // Arrange
-        var user = await factory.CreateUserAsync();
+        var user = await factory.CreateUserAsync(role);
 
         await _client.LoginAsync(user);
 
         var request = new
         {
-            Email = $"{Guid.NewGuid()}@example.com",
+            Email = "employee@example.com",
             Password = "CrmTestPassword123!"
         };
 
         // Act
-        var response = await _client.PostAsJsonAsync( "/api/identity/register", request);
+        using var response = await _client.PostAsJsonAsync("/api/identity/register", request);
 
         // Assert
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     public Task DisposeAsync()

@@ -1,3 +1,4 @@
+using Crm.Modules.Identity.Application.Abstractions.Services;
 using Crm.Modules.Identity.Infrastructure.Entities;
 using Crm.Modules.Identity.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
@@ -7,6 +8,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Crm.Modules.Identity.Application.Authorization;
 using Crm.Modules.Identity.Infrastructure.Provisioning;
+using Crm.Modules.Identity.Infrastructure.Services;
 
 namespace Crm.Modules.Identity.Infrastructure;
 
@@ -60,6 +62,7 @@ public static class DependencyInjection
         
         services.Configure<AdministratorOptions>(configuration.GetSection(AdministratorOptions.SectionName));
         services.AddScoped<IdentityProvisioner>();
+        services.AddScoped<IUserManagementService, UserManagementService>();
 
         return services;
     }

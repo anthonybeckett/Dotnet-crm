@@ -43,7 +43,7 @@ public class AntiforgeryEndpointTests(CrmApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Register_WithInvalidAntiforgeryToken_ReturnsBadRequest()
+    public async Task CreateUser_WithInvalidAntiforgeryToken_ReturnsBadRequest()
     {
         // Arrange
         var administrator = await factory.CreateUserAsync(IdentityRoles.Administrator);
@@ -57,11 +57,12 @@ public class AntiforgeryEndpointTests(CrmApiFactory factory) : IAsyncLifetime
         var request = new
         {
             Email = $"{Guid.NewGuid()}@example.com",
-            Password = "CrmTestPassword123!"
+            Password = "CrmTestPassword123!",
+            Role = IdentityRoles.User
         };
 
         // Act
-        var response = await _client.PostAsJsonAsync("/api/identity/register", request);
+        var response = await _client.PostAsJsonAsync("/api/users", request);
 
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -72,7 +73,7 @@ public class AntiforgeryEndpointTests(CrmApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Register_WithValidAntiforgeryToken_ReturnsOk()
+    public async Task CreateUser_WithValidAntiforgeryToken_ReturnsCreated()
     {
         // Arrange
         var administrator = await factory.CreateUserAsync(IdentityRoles.Administrator);
@@ -82,14 +83,15 @@ public class AntiforgeryEndpointTests(CrmApiFactory factory) : IAsyncLifetime
         var request = new
         {
             Email = $"{Guid.NewGuid()}@example.com",
-            Password = "CrmTestPassword123!"
+            Password = "CrmTestPassword123!",
+            Role = IdentityRoles.User
         };
 
         // Act
-        var response = await _client.PostAsJsonAsync("/api/identity/register", request);
+        var response = await _client.PostAsJsonAsync("/api/users", request);
 
         // Assert
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
 
     [Fact]
@@ -128,7 +130,7 @@ public class AntiforgeryEndpointTests(CrmApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Register_WithMissingAntiforgeryHeader_ReturnsBadRequest()
+    public async Task CreateUser_WithMissingAntiforgeryHeader_ReturnsBadRequest()
     {
         // Arrange
         var administrator = await factory.CreateUserAsync(IdentityRoles.Administrator);
@@ -140,11 +142,12 @@ public class AntiforgeryEndpointTests(CrmApiFactory factory) : IAsyncLifetime
         var request = new
         {
             Email = $"{Guid.NewGuid()}@example.com",
-            Password = "CrmTestPassword123!"
+            Password = "CrmTestPassword123!",
+            Role = IdentityRoles.User
         };
 
         // Act
-        var response = await _client.PostAsJsonAsync("/api/identity/register", request);
+        var response = await _client.PostAsJsonAsync("/api/users", request);
 
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);

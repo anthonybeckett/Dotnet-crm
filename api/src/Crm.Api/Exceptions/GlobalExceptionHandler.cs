@@ -1,3 +1,4 @@
+using Crm.Modules.Identity.Application.Exceptions;
 using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -26,6 +27,36 @@ public class GlobalExceptionHandler(IProblemDetailsService problemDetailsService
             };
 
             httpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+
+            await problemDetailsService.WriteAsync(new ProblemDetailsContext
+            {
+                HttpContext = httpContext,
+                ProblemDetails = problemDetails
+            });
+
+            return true;
+        }
+        
+        if (exception is UserCreationException userCreationException)
+        {
+            var statusCode = userCreationException.Reason switch
+            {
+                UserCreationFailureReason.Conflict => StatusCodes.Status409Conflict,
+                _ => StatusCodes.Status400BadRequest
+            };
+
+            var problemDetails = new ProblemDetails
+            {
+                Status = statusCode,
+                Title = "User creation failed.",
+                Type = statusCode == StatusCodes.Status409Conflict
+                    ? "https://tools.ietf.org/html/rfc9110#section-15.5.10"
+                    : "https://tools.ietf.org/html/rfc9110#section-15.5.1"
+            };
+
+            problemDetails.Extensions["errors"] = userCreationException.Errors;
+
+            httpContext.Response.StatusCode = statusCode;
 
             await problemDetailsService.WriteAsync(new ProblemDetailsContext
             {

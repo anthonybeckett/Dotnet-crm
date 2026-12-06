@@ -5,7 +5,7 @@ namespace Crm.Api.Endpoints.Identity;
 
 public static class IdentityEndpointConventionExtensions
 {
-    public static IEndpointConventionBuilder RestrictRegistration(this IEndpointConventionBuilder builder)
+    public static IEndpointConventionBuilder DisableRegistration(this IEndpointConventionBuilder builder)
     {
         builder.Add(endpoint =>
         {
@@ -19,7 +19,7 @@ public static class IdentityEndpointConventionExtensions
                 return;
             }
 
-            endpoint.Metadata.Add(new AuthorizeAttribute(IdentityPolicies.ManageUsers));
+            endpoint.Metadata.Add(new SuppressMatchingMetadata());
         });
 
         return builder;

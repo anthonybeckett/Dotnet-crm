@@ -23,5 +23,6 @@
     <Project Path="tests/Crm.Api.Tests/Crm.Api.Tests.csproj" />
     <Project Path="tests/Crm.Modules.Customers.Application.Tests/Crm.Modules.Customers.Application.Tests.csproj" />
     <Project Path="tests/Crm.Modules.Customers.Domain.Tests/Crm.Modules.Customers.Domain.Tests.csproj" />
+    <Project Path="tests/Crm.Modules.Identity.Application.Tests/Crm.Modules.Identity.Application.Tests.csproj" />
   </Folder>
 </Solution>
